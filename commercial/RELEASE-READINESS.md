@@ -6,7 +6,7 @@ Last reviewed: 2026-12-03
 
 HookDesk is a Python 3.11+ FastAPI webhook gateway. Its documented design accepts HMAC-signed inbound events, persists them in SQLite, deduplicates event IDs, and forwards asynchronously with retries, exponential backoff, and a dead-letter queue. The documented limitation is a single-process worker with SQLite; multi-replica deployment requires a PostgreSQL-backed store with row locking.
 
-The CI workflow defines locked dependency installation, Ruff format/lint, strict mypy, and pytest coverage checks. This review inspected repository files only; CI was not executed during this review.
+The CI workflow defines locked dependency installation, Ruff format/lint, strict mypy, and pytest coverage checks. GitHub Actions run #4 for commit `ea029d48b13f0a1278f9b6adc9a1cf5c32cb5920` on this branch completed successfully on 2026-12-03. This verifies the workflow on that exact commit; it does not establish a clean buyer installation or production readiness.
 
 ## Buyer-facing product boundaries
 
@@ -18,7 +18,8 @@ The CI workflow defines locked dependency installation, Ruff format/lint, strict
 
 ## Release checklist
 
-- [ ] Re-run CI on the exact release commit: `uv sync --locked`, Ruff format/lint, `mypy src tests`, and `pytest --cov=hookdesk --cov-branch`.
+- [x] CI passed on branch commit `ea029d48b13f0a1278f9b6adc9a1cf5c32cb5920` (GitHub Actions run #4).
+- [ ] Re-run CI on the final release commit after any subsequent code changes.
 - [ ] Test clean installation from the source archive using Python 3.11+ and uv.
 - [ ] Verify required secrets are generated uniquely and never included in the archive.
 - [ ] Test Docker startup with a persistent volume and confirm database durability across container restarts.
@@ -29,6 +30,6 @@ The CI workflow defines locked dependency installation, Ruff format/lint, strict
 
 ## Publication status
 
-**READY FOR TECHNICAL PACKAGING REVIEW; NOT YET APPROVED FOR PUBLICATION.** The codebase has a documented CI workflow and explicit operating limits, but this review did not execute CI or a clean buyer installation.
+**READY FOR TECHNICAL PACKAGING REVIEW; NOT YET APPROVED FOR PUBLICATION.** The inspected branch commit passed CI, but a clean buyer installation, Docker persistence check, and operational acceptance tests remain outstanding.
 
 No marketplace submission or deployment has been performed.
