@@ -52,7 +52,7 @@ Every request to `POST /hooks/{source}` must carry three headers:
 |---|---|
 | `X-Timestamp` | Unix epoch seconds (must be within ±5 min) |
 | `X-Signature` | `sha256=` + hex HMAC-SHA256 of `"{timestamp}.{raw_body}"` keyed with `HOOKDESK_WEBHOOK_SECRET` |
-| `X-Event-Id` *(optional)* | Your idempotency key (1–128 chars); defaults to SHA-256 of the body |
+| `X-Event-Id` *(optional)* | Your idempotency key (1–128 chars); defaults to SHA-256 of the source name plus the body |
 
 The body must be a JSON object. `source` matches `[a-z0-9_-]{1,40}` (e.g. `stripe`, `github`).
 
