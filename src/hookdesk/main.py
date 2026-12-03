@@ -116,7 +116,7 @@ def create_app(
 
         if x_event_id is not None and not 0 < len(x_event_id) <= MAX_EVENT_ID_LEN:
             raise HTTPException(422, "X-Event-Id must be 1-128 characters")
-        event_id = x_event_id or hashlib.sha256(body).hexdigest()
+        event_id = x_event_id or hashlib.sha256(source.encode() + b"\\0" + body).hexdigest()
 
         created = await asyncio.to_thread(store.insert_if_new, event_id, source, payload)
         if not created:
