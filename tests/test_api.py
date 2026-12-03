@@ -36,6 +36,19 @@ def test_event_id_defaults_to_body_hash(client: TestClient) -> None:
     assert b["status"] == "duplicate"
 
 
+def test_body_hash_dedupe_is_scoped_by_source(client: TestClient) -> None:
+    body = b'{"same":true}'
+    stripe = post(client, body, signed_headers(body), source="stripe")
+    github = post(client, body, signed_headers(body), source="github")
+    stripe_duplicate = post(client, body, signed_headers(body), source="stripe")
+
+    assert stripe.status_code == 202
+    assert github.status_code == 202
+    assert stripe.json()["id"] != github.json()["id"]
+    assert stripe_duplicate.status_code == 200
+    assert stripe_duplicate.json()["status"] == "duplicate"
+
+
 def test_bad_signature_rejected(client: TestClient) -> None:
     body = b"{}"
     assert post(client, body, signed_headers(body, secret="z" * 32)).status_code == 401
