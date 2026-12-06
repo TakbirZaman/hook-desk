@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HookDesk — Documentation</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 860px; margin: 40px auto; padding: 0 20px; color: #1f2430; line-height: 1.6; }
+  h1, h2 { line-height: 1.25; }
+  code, pre { font-family: Consolas, monospace; background: #f3f5f9; }
+  code { padding: 2px 5px; border-radius: 4px; }
+  pre { padding: 14px 16px; border-radius: 8px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+  th, td { border: 1px solid #dde2ea; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f7f9fc; }
+  .note { background: #fff7e6; border-left: 4px solid #f0a500; padding: 12px 16px; }
+</style>
+</head>
+<body>
+<h1>HookDesk — Signed Webhook Gateway</h1>
+<p>A small, production-minded webhook gateway. It accepts signed webhooks, stores them durably in SQLite, and delivers them to any HTTP target with retries, exponential backoff with jitter, and a dead-letter queue.</p>
+
+<h2>What you get</h2>
+<ul>
+  <li>HMAC-SHA256 signature verification with a 5-minute replay window</li>
+  <li>Fast <code>202</code> acknowledgement; delivery runs asynchronously</li>
+  <li>Idempotency via <code>X-Event-Id</code>: duplicates return <code>200</code> and are not delivered twice</li>
+  <li>At-least-once delivery with exponential backoff and full jitter</li>
+  <li>Dead-letter queue plus manual retry</li>
+  <li>Admin API to list, inspect, retry and get stats</li>
+  <li>Docker support and a built-in test sender CLI</li>
+</ul>
+
+<h2>Requirements</h2>
+<p>Python 3.11 or newer with <a href="https://docs.astral.sh/uv/">uv</a>, or Docker. The delivery target can be any HTTP endpoint, such as an n8n Webhook node.</p>
+
+<h2>Quickstart (local)</h2>
+<pre>uv sync
+cp .env.example .env
+# edit .env: set HOOKDESK_WEBHOOK_SECRET and HOOKDESK_ADMIN_TOKEN (16+ chars each; use the same
+# secret on the sending side), and HOOKDESK_FORWARD_URL to your target
+uv run uvicorn hookdesk.main:create_app --factory --port 8000</pre>
+
+<h2>Quickstart (Docker)</h2>
+<pre>docker build -t hookdesk .
+docker run -p 8000:8000 --env-file .env -v hookdesk-data:/data hookdesk</pre>
+
+<h2>Sending a webhook</h2>
+<p><code>POST /hooks/{source}</code> requires three headers:</p>
+<table>
+  <tr><th>Header</th><th>Value</th></tr>
+  <tr><td><code>X-Timestamp</code></td><td>Unix epoch seconds; must be within 5 minutes</td></tr>
+  <tr><td><code>X-Signature</code></td><td><code>sha256=</code> + hex HMAC-SHA256 of <code>"{timestamp}.{raw_body}"</code> keyed with <code>HOOKDESK_WEBHOOK_SECRET</code></td></tr>
+  <tr><td><code>X-Event-Id</code> (optional)</td><td>Idempotency key, 1–128 chars; defaults to SHA-256 of the body</td></tr>
+</table>
+<p>The body must be a JSON object and <code>source</code> must match <code>[a-z0-9_-]{1,40}</code>.</p>
+<p>For manual tests, use the bundled sender:</p>
+<pre>export HOOKDESK_WEBHOOK_SECRET=...
+uv run hookdesk-send stripe '{"order": 42}' --event-id evt_42</pre>
+
+<h2>Admin API</h2>
+<p>All admin routes need <code>Authorization: Bearer &lt;HOOKDESK_ADMIN_TOKEN&gt;</code>.</p>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Purpose</th></tr>
+  <tr><td>POST</td><td><code>/hooks/{source}</code></td><td>Ingest (HMAC auth; 202 accepted, 200 duplicate)</td></tr>
+  <tr><td>GET</td><td><code>/events</code></td><td>List and filter by status, paginate</td></tr>
+  <tr><td>GET</td><td><code>/events/{id}</code></td><td>One event with attempts and last error</td></tr>
+  <tr><td>POST</td><td><code>/events/{id}/retry</code></td><td>Requeue a dead event</td></tr>
+  <tr><td>GET</td><td><code>/stats</code></td><td>Counts per status</td></tr>
+  <tr><td>GET</td><td><code>/health</code></td><td>Liveness (no auth)</td></tr>
+</table>
+<pre>curl -H "Authorization: Bearer $HOOKDESK_ADMIN_TOKEN" localhost:8000/stats
+curl -H "Authorization: Bearer $HOOKDESK_ADMIN_TOKEN" "localhost:8000/events?status=dead"</pre>
+
+<h2>Configuration</h2>
+<table>
+  <tr><th>Variable</th><th>Default</th><th>Purpose</th></tr>
+  <tr><td><code>HOOKDESK_WEBHOOK_SECRET</code></td><td>required</td><td>HMAC key for inbound signatures</td></tr>
+  <tr><td><code>HOOKDESK_ADMIN_TOKEN</code></td><td>required</td><td>Bearer token for the admin API</td></tr>
+  <tr><td><code>HOOKDESK_FORWARD_URL</code></td><td>unset</td><td>Target URL; unset means log-only mode</td></tr>
+  <tr><td><code>HOOKDESK_DB_PATH</code></td><td><code>hookdesk.db</code></td><td>SQLite path</td></tr>
+  <tr><td><code>HOOKDESK_MAX_ATTEMPTS</code></td><td><code>5</code></td><td>Attempts before dead</td></tr>
+  <tr><td><code>HOOKDESK_FORWARD_TIMEOUT_S</code></td><td><code>10</code></td><td>Per-attempt timeout</td></tr>
+  <tr><td><code>HOOKDESK_BACKOFF_BASE_S</code> / <code>_CAP_S</code></td><td><code>2</code> / <code>300</code></td><td>Backoff base and cap</td></tr>
+  <tr><td><code>HOOKDESK_SIGNATURE_TOLERANCE_S</code></td><td><code>300</code></td><td>Replay window</td></tr>
+  <tr><td><code>HOOKDESK_MAX_BODY_BYTES</code></td><td><code>1000000</code></td><td>Ingest body limit</td></tr>
+</table>
+
+<h2>n8n integration</h2>
+<p>Point <code>HOOKDESK_FORWARD_URL</code> at your n8n Webhook node. n8n receives <code>{"id", "source", "payload"}</code> plus an <code>X-Event-Id</code> header, so a Switch node can branch on <code>source</code>.</p>
+
+<h2>Development and tests</h2>
+<pre>uv run ruff check .
+uv run mypy src tests
+uv run pytest --cov=hookdesk</pre>
+
+<h2>License</h2>
+<p>Commercial license. See LICENSE in the package root. For team use, redistribution or resale terms, contact the author.</p>
+
+<h2>Support</h2>
+<p>Send setup questions through the item support page. Include your Python version, the command you ran and the error output.</p>
+</body>
+</html>

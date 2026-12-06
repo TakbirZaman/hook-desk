@@ -7,6 +7,10 @@ A small, production-minded **webhook gateway**. It accepts **signed** webhooks, 
 in SQLite, and delivers them to a target (for example an **n8n Webhook node**) with retries,
 exponential backoff with jitter, and a dead-letter queue.
 
+> **Packaged build and commercial licence:** https://takbirzaman.gumroad.com/l/hookdesk ($29).
+> The packaged download includes `Documentation.html`; this repository documents the source.
+> A five-minute run-through is in [`docs/DEMO.md`](docs/DEMO.md).
+
 ```
 sender --HMAC--> POST /hooks/{source} --202--> SQLite queue --> worker --retry/backoff--> target
                        |                                                   (n8n, any HTTP URL)
