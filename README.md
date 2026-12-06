@@ -9,7 +9,8 @@ exponential backoff with jitter, and a dead-letter queue.
 
 > **Packaged build and commercial licence:** https://takbirzaman.gumroad.com/l/hookdesk ($29).
 > The packaged download includes `Documentation.html`; this repository documents the source.
-> A five-minute run-through is in [`docs/DEMO.md`](docs/DEMO.md).
+> A five-minute run-through is in [`docs/DEMO.md`](docs/DEMO.md). Hosted setup guide:
+> https://takbirzaman.github.io/hook-desk/
 
 ```
 sender --HMAC--> POST /hooks/{source} --202--> SQLite queue --> worker --retry/backoff--> target
